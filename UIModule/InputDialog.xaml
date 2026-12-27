@@ -8,13 +8,11 @@
     Title="Add New Series"
     PrimaryButtonText="Enter"
     SecondaryButtonText="Cancel"
-    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
-    SecondaryButtonClick="ContentDialog_SecondaryButtonClick">
+    DefaultButton="Primary">
 
     <Grid>
-        <TextBox x:Name="Inbox" x:FieldModifier="public"
-                 Text="{Binding ElementName=ContentDialog, Path=Text, Mode=TwoWay}"
+        <TextBox x:Name="Inbox" TextChanged="InboxTextChanged"
                  IsSpellCheckEnabled="False"
-                 PlaceholderText="Name" FontSize="22"/>
+                 PlaceholderText="Name" FontSize="22" TextWrapping="Wrap" MaxHeight="200"/>
     </Grid>
 </ContentDialog>

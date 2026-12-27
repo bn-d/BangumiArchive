@@ -2,10 +2,9 @@
     x:Class="BangumiArchive.UIModule.UIDictionary"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:global="using:BangumiArchive"
     xmlns:local="using:BangumiArchive.UIModule">
 
-    <local:TimeConverter x:Key="TimeConverter"/>
+    <local:NumberConverter x:Key="NumberConverter"/>
     <local:RankColorConverter x:Key="RankColorConverter"/>
     <local:SongListConverter x:Key="SongListConverter"/>
 
@@ -15,7 +14,7 @@
             PlaceholderText="Search" FontSize="18"
             Width="300" Margin="0,5,0,0"
             VerticalAlignment="Top"
-            ToolTipService.ToolTip="Search for Series"
+            ToolTipService.ToolTip="Search for Series (Ctrl+F)"
             ToolTipService.Placement="Bottom"
             TextChanged="{x:Bind local:UIDictionary.SearchTextChanged}" 
             QuerySubmitted="{x:Bind local:UIDictionary.SearchQuerySubmitted}"/>
@@ -23,8 +22,8 @@
 
     <ControlTemplate x:Key="SaveButton" TargetType="AppBarButton">
         <AppBarButton 
-            Icon="Save" Click="{x:Bind global:DataManager.SaveData}" Width="60"
-            ToolTipService.ToolTip="Save"
+            Icon="Save" AutomationProperties.Name="Save" Click="{x:Bind local:ArchiveCommands.Save}" Width="60"
+            ToolTipService.ToolTip="Save (Ctrl+S)"
             ToolTipService.Placement="Bottom"/>
     </ControlTemplate>
 

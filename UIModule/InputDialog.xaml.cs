@@ -1,4 +1,6 @@
-﻿using Windows.UI.Xaml.Controls;
+﻿using System;
+using System.Threading.Tasks;
+using Windows.UI.Xaml.Controls;
 
 namespace BangumiArchive.UIModule
 {
@@ -7,39 +9,42 @@ namespace BangumiArchive.UIModule
     /// </summary>
     public sealed partial class InputDialog : ContentDialog
     {
-        public string Text;
+        public static bool IsOpen { get; private set; }
 
-        public InputDialog(string message)
-        {
-            InitializeComponent();
-            Title = message;
-        }
-
-        public InputDialog(string message, string text)
+        private InputDialog(string message, string text)
         {
             InitializeComponent();
             Title = message;
             Inbox.Text = text;
+            Inbox.SelectAll();
+            UpdateButton();
         }
 
         /// <summary>
-        /// Pass the text if receive yes
+        /// Ask for a name
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="args"></param>
-        private void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+        /// <param name="message"></param>
+        /// <param name="text">The initial name</param>
+        /// <returns>The trimmed name, null if cancelled</returns>
+        public static async Task<string> PromptAsync(string message, string text = "")
         {
-            Text = Inbox.Text;
+            // Showing two content dialogs at once throws
+            if (IsOpen) return null;
+
+            IsOpen = true;
+            try
+            {
+                var dialog = new InputDialog(message, text);
+                return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog.Inbox.Text.Trim() : null;
+            }
+            finally
+            {
+                IsOpen = false;
+            }
         }
 
-        /// <summary>
-        /// Pass nothing if receive no
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="args"></param>
-        private void ContentDialog_SecondaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
-        {
-            Text = "";
-        }
+        private void InboxTextChanged(object sender, TextChangedEventArgs e) => UpdateButton();
+
+        private void UpdateButton() => IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(Inbox.Text);
     }
 }

@@ -10,7 +10,8 @@
 
     <Page.Resources>
         <DataTemplate x:Key="NamePairItem" x:DataType="local:NamePair">
-            <TextBlock Text="{x:Bind PairString}" Margin="20,0,0,0" MinWidth="180"/>
+            <TextBlock Text="{x:Bind PairString}" Margin="20,0,0,0" Width="220"
+                       TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind PairString}"/>
         </DataTemplate>
         <DataTemplate x:Key="ReviewPairItem" x:DataType="local:ReviewIntPair">
             <TextBlock Text="{x:Bind PairString}" Margin="20,0,0,0" MinWidth="180"/>
@@ -39,7 +40,7 @@
 
                 <TextBlock Margin="0,50,0,0" FontSize="24">
                     <Run Text="{x:Bind seasonNum}"/>
-                    <Run>  seasons/moives created by  </Run>
+                    <Run>  seasons/movies created by  </Run>
                     <Run Text="{x:Bind companyNum}"/>
                     <Run> different production companies</Run>
                 </TextBlock>

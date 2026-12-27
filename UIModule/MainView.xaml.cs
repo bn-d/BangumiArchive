@@ -50,6 +50,7 @@ namespace BangumiArchive.UIModule
 
                 if (ReviewFilter != null)
                 {
+                    RankAllCB.IsChecked = false;
                     foreach (ReviewBoolPair r in ReviewChecked) r.Second = false;
                     ReviewChecked[(int)(Review)ReviewFilter].Second = true;
                     ReviewFilter = null;
@@ -122,7 +123,7 @@ namespace BangumiArchive.UIModule
 
             // Never watched
             if ((bool)NWatchedCB.IsChecked &&
-                series.Seasons.Any(cur => cur.Time == 0))
+                series.Seasons.Any(cur => cur.Time > 0))
                 return false;
 
             return true;
@@ -134,13 +135,11 @@ namespace BangumiArchive.UIModule
         public static async void AddSeriesClickAsync()
         {
             // Show input dialog to get the new Series name
-            var dialog = new InputDialog("Add Series");
-            var result = await dialog.ShowAsync();
-
-            if (result != ContentDialogResult.Primary) return;
+            string name = await InputDialog.PromptAsync("Add Series");
+            if (name == null) return;
 
             // Create new Series
-            SeriesIndex si = DataManager.Watched.Add(dialog.Text);
+            SeriesIndex si = DataManager.Watched.Add(name);
             if (!IsFiltered)
             {
                 StaticIndices.Add(si);
@@ -148,6 +147,11 @@ namespace BangumiArchive.UIModule
 
             MainPage.NavigateDetailView(si);
         }
+
+        /// <summary>
+        /// Focus the search box
+        /// </summary>
+        public void FocusSearch() => UIDictionary.FocusSearch(SeriesSearchBox);
 
         /// <summary>
         /// Scroll to the top of the page

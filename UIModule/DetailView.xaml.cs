@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Collections.ObjectModel;
-using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Storage;
 using Windows.Storage.Pickers;
-using Windows.Storage.Streams;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
@@ -36,8 +35,15 @@ namespace BangumiArchive.UIModule
             Watched = ((SeriesIndex)e.Parameter).Watched;
             if (!Watched) { SeriesSearchBox.Visibility = Visibility.Collapsed; }
 
+            // This page is cached, the notebook may have changed since it was last shown
+            Bindings.Update();
             SeriesDetail.SelectedIndex = ((SeriesIndex)e.Parameter).Index;
         }
+
+        /// <summary>
+        /// Focus the search box
+        /// </summary>
+        public void FocusSearch() => UIDictionary.FocusSearch(SeriesSearchBox);
 
         /// <summary>
         /// Add a new season
@@ -86,13 +92,17 @@ namespace BangumiArchive.UIModule
             AppBarButton button = (AppBarButton)sender;
             Song song = (Song)button.DataContext;
 
-            ItemsStackPanel parent = (ItemsStackPanel)VisualTreeHelper.GetParent(
-                VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(
-                VisualTreeHelper.GetParent((AppBarButton)sender))));
-            Season s = (Season)parent.DataContext;
-
-            int index = s.Songs.ToList().FindIndex(cur => cur == song);
-            s.Songs.RemoveAt(index);
+            // The song list belongs to the season the surrounding elements are bound to
+            DependencyObject parent = button;
+            while (parent != null)
+            {
+                if (parent is FrameworkElement element && element.DataContext is Season s)
+                {
+                    s.Songs.Remove(song);
+                    return;
+                }
+                parent = VisualTreeHelper.GetParent(parent);
+            }
         }
 
         /// <summary>
@@ -129,13 +139,14 @@ namespace BangumiArchive.UIModule
 
             if (file == null) return;
 
-            IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
-            DataReader reader = new DataReader(stream.GetInputStreamAt(0));
-            await reader.LoadAsync((uint)stream.Size);
-            si.Series.FlagByte = new byte[stream.Size];
-            reader.ReadBytes(si.Series.FlagByte);
-
-            si.Series.OnPropertyChanged("Flag");
+            try
+            {
+                si.Series.SetFlag((await FileIO.ReadBufferAsync(file)).ToArray());
+            }
+            catch (Exception ex)
+            {
+                await ArchiveCommands.ShowMessageAsync(ex.Message, "The image could not be opened");
+            }
         }
 
         /// <summary>

@@ -30,13 +30,11 @@ namespace BangumiArchive.UIModule
         public static async void AddToWatchClickAsync()
         {
             // Show input dialog to get the new Series name
-            var dialog = new InputDialog("Add To-Watch Series");
-            var result = await dialog.ShowAsync();
-
-            if (result != ContentDialogResult.Primary) return;
+            string name = await InputDialog.PromptAsync("Add To-Watch Series");
+            if (name == null) return;
 
             // Create new Series
-            var si = DataManager.ToWatch.Add(dialog.Text);
+            var si = DataManager.ToWatch.Add(name);
 
             // Display the Series' details
             MainPage.NavigateDetailView(si);

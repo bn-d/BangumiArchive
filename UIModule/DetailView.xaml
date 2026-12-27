@@ -18,14 +18,20 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition/>
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" 
-                            HorizontalAlignment="Center" Margin="0,0,0,20">
+                <!-- The star column limits the texts to the window, so that they wrap -->
+                <Grid HorizontalAlignment="Center" Margin="100,0,100,20" MaxWidth="1100">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
                     <Button x:Name="AnimeFlag" Click="ChangeFlagClick" Height="40" Width="40">
                         <Button.Background>
                             <ImageBrush Stretch="Uniform" ImageSource="{x:Bind Series.Flag, Mode=OneWay}"/>
                         </Button.Background>
                     </Button>
-                    <Button Content="{x:Bind IndexString}"  
+                    <Button Content="{x:Bind IndexString}" Grid.Column="1"
                             FontSize="36"
                             HorizontalAlignment="Right" VerticalAlignment="Center"
                             MinWidth="50" Background="{x:Null}" BorderBrush="{x:Null}">
@@ -52,23 +58,23 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <Rectangle x:Name="RankBar" 
+                    <Rectangle x:Name="RankBar" Grid.Column="2"
                            Width="5" Margin="0,20" VerticalAlignment="Stretch" Fill="{x:Bind Series.Review, Mode=OneWay, Converter={StaticResource RankColorConverter}}"/>
-                    <StackPanel>
+                    <StackPanel Grid.Column="3">
                         <TextBox x:Name="TitleTB"
-                                 Text="{x:Bind Series.Title, Mode=TwoWay}" 
+                                 Text="{x:Bind Series.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                                  Style="{StaticResource TBStyle}" 
-                                 FontSize="36" MinWidth="500" 
+                                 FontSize="36" MinWidth="500" MaxHeight="204" TextWrapping="Wrap"
                                  PlaceholderText="Series Title"
                                  LostFocus="{x:Bind local:UIDictionary.TrimText}"/>
                         <Rectangle Height="3" Fill="White"/>
                         <TextBox x:Name="SubTitleTB"
-                                 Text="{x:Bind Series.SubTitle, Mode=TwoWay}" 
+                                 Text="{x:Bind Series.SubTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                                  Style="{StaticResource TBStyle}" 
-                                 MinWidth="500"
+                                 MinWidth="500" MaxHeight="120" TextWrapping="Wrap"
                                  LostFocus="{x:Bind local:UIDictionary.TrimText}"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
                 <StackPanel Orientation="Horizontal" 
                             VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,0,0,20" Grid.Row="1">
@@ -95,52 +101,62 @@
         
         <DataTemplate x:Key="SeasonItem" x:DataType="global:Season" >
             <StackPanel Margin="0,5">
-                <StackPanel Orientation="Horizontal">
-                    <TextBox Text="{x:Bind SeasonTitle, Mode=TwoWay}" 
+                <Grid HorizontalAlignment="Left" MaxWidth="1100">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{x:Bind SeasonTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                              Style="{StaticResource TBStyle}"
                              FontSize="24" PlaceholderText="Season Name"
                              MinWidth="300" LostFocus="{x:Bind local:UIDictionary.TrimText}" TextWrapping="Wrap"/>
-                    <TextBlock Text="By "
+                    <TextBlock Text="By " Grid.Column="1"
                                Style="{StaticResource TBTextStyle}"
                                Margin="10,0,0,7"/>
-                    <AutoSuggestBox x:Name="CompanyTB"
+                    <AutoSuggestBox x:Name="CompanyTB" Grid.Column="2" MaxWidth="250"
                                     Text="{x:Bind Company, Mode=TwoWay}"
                                     Style="{StaticResource TBSuggestStyle}"
                                     PlaceholderText="Company" MinWidth="150"
                                     LostFocus="{x:Bind local:UIDictionary.TrimTextSuggest}" 
                                     TextChanged="{x:Bind local:UIDictionary.CompanyTextChanged}"/>
-                    <CalendarDatePicker Date="{x:Bind Date, Mode=TwoWay, Converter={StaticResource TimeConverter}}" 
+                    <CalendarDatePicker Grid.Column="3" Date="{x:Bind PickerDate, Mode=TwoWay}" 
                                         Background="{x:Null}" BorderBrush="{x:Null}" 
                                         Foreground="White" VerticalAlignment="Bottom" 
                                         PlaceholderText="Date" 
                                         DateFormat="{}{month.abbreviated} {day.integer}, {year.full}"/>
-                </StackPanel>
+                </Grid>
                 <StackPanel Orientation="Horizontal">
                     <TextBox 
-                        Text="{x:Bind Episode, Mode=TwoWay}"
+                        Text="{x:Bind Episode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
                         BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Margin="50,0,0,0"/>
                     <TextBlock Text=" Episodes   + "
                                Style="{StaticResource TBTextStyle}"/>
                     <TextBox 
-                        Text="{x:Bind Extra, Mode=TwoWay}" 
+                        Text="{x:Bind Extra, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}" 
                         Style="{StaticResource TBStyle}"
                         BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Width="40"/>
                     <TextBlock Text=" Extra"
                                Style="{StaticResource TBTextStyle}"/>
                     <TextBox 
-                        Text="{x:Bind Length, Mode=TwoWay}"
+                        Text="{x:Bind Length, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
                         BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Margin="20,0,0,0"/>
                     <TextBlock Text=" Mins per Episodes   x "
                                Style="{StaticResource TBTextStyle}"/>
                     <TextBox 
-                        Text="{x:Bind Time, Mode=TwoWay}"
+                        Text="{x:Bind Time, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
                         BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right"  Width="40"/>
                     <TextBlock 
                         Text=" Times"
@@ -158,9 +174,9 @@
                                             <DataTemplate x:DataType="global:Song">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBox 
-                                                        Text="{x:Bind Name, Mode=TwoWay}"
+                                                        Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                         Style="{StaticResource TBStyle}"
-                                                        LostFocus="{x:Bind local:UIDictionary.TrimText}" Width="300"/>
+                                                        LostFocus="{x:Bind local:UIDictionary.TrimText}" Width="300" TextWrapping="Wrap"/>
                                                     <AppBarButton 
                                                         Icon="Delete" Height="40" Width="40"
                                                         Click="DeleteSongClick" 
@@ -198,14 +214,15 @@
             <CommandBar.Content>
                 <StackPanel Orientation="Horizontal">
                     <AppBarButton Icon="Back" Label="" VerticalAlignment="Bottom"
-                                  Click="BackClick"/>
+                                  Click="BackClick"
+                                  ToolTipService.ToolTip="Back (Alt+Left)" ToolTipService.Placement="Bottom"/>
                     <AutoSuggestBox x:Name="SeriesSearchBox" Template="{StaticResource SeriesSearchBox}"/>
                 </StackPanel>
             </CommandBar.Content>
 
             <AppBarButton 
                     Icon="Add" Click="AddSeriesClick" Width="60"
-                    ToolTipService.ToolTip="Add Series" ToolTipService.Placement="Bottom"/>
+                    ToolTipService.ToolTip="Add Series (Ctrl+Shift+N)" ToolTipService.Placement="Bottom"/>
             <AppBarButton Template="{StaticResource SaveButton}"/>
         </CommandBar>
     </Grid>
