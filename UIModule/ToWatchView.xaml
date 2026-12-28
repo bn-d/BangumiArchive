@@ -16,7 +16,7 @@
                 Orientation="Horizontal" 
                 Margin="30,10" Width="450"
                 HorizontalAlignment="Stretch" VerticalAlignment="Top"
-                ToolTipService.ToolTip="{x:Bind Series.Title}" ToolTipService.Placement="Bottom">
+                ToolTipService.ToolTip="{x:Bind Series.Title, Mode=OneWay}" ToolTipService.Placement="Bottom">
                 <Image 
                     Source="{x:Bind Series.Flag, Mode=OneWay}" 
                     Height="30" Width="30" HorizontalAlignment="Left"
@@ -25,11 +25,11 @@
                     <TextBlock 
                         Text="{x:Bind Series.Title, Mode=OneWay}" 
                         FontSize="24" 
-                        Margin="0" HorizontalAlignment="Left"/>
+                        Margin="0" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
                     <TextBlock 
                         Text="{x:Bind Series.SubTitle, Mode=OneWay}" 
                         FontSize="14" 
-                        Margin="0" HorizontalAlignment="Left"/>
+                        Margin="0" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <AppBarButton 
                     Icon="Add"
@@ -72,7 +72,7 @@
         <CommandBar Style="{StaticResource TopCommandBarStyle}" Grid.Row="0">
             <AppBarButton 
                 Icon="Add" Click="{x:Bind local:ToWatchView.AddToWatchClickAsync}" Width="60"
-                ToolTipService.ToolTip="Add To-Watch Series" ToolTipService.Placement="Bottom"/>
+                ToolTipService.ToolTip="Add To-Watch Series (Ctrl+Shift+N)" ToolTipService.Placement="Bottom"/>
             <AppBarButton Template="{StaticResource SaveButton}"/>
         </CommandBar>
     </Grid>

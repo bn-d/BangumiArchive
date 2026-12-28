@@ -9,15 +9,19 @@
     NavigationCacheMode="Enabled">
 
     <Grid>
-        <ScrollViewer>
-            <ListView x:Name="SongList" ItemsSource="{x:Bind songList}" VerticalAlignment="Center" VerticalContentAlignment="Stretch" HorizontalAlignment="Center">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock Text="{Binding}"/>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </ScrollViewer>
+        <!-- Not inside a ScrollViewer, that would disable virtualization -->
+        <ListView x:Name="SongList" ItemsSource="{x:Bind songList}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{x:Bind}" TextWrapping="Wrap"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
 
         <AppBarButton Icon="Back" Click="GoBackToStatistics"/>
     </Grid>

@@ -13,7 +13,9 @@
 
     <Page.Resources>
         <DataTemplate x:Key="SeriesNameItem" x:DataType="global:SeriesIndex">
-            <TextBlock Text="{x:Bind Series.Title, Mode=OneWay}" FontSize="24"/>
+            <TextBlock Text="{x:Bind Series.Title, Mode=OneWay}" FontSize="24"
+                       MaxWidth="400" TextTrimming="CharacterEllipsis"
+                       ToolTipService.ToolTip="{x:Bind Series.Title, Mode=OneWay}"/>
         </DataTemplate>
 
         <DataTemplate x:Key="DayViewItem" x:DataType="local:DayList">

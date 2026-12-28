@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -17,6 +18,19 @@ namespace BangumiArchive.UIModule
         public UIDictionary()
         {
             InitializeComponent();
+        }
+
+        /// <summary>
+        /// Focus a search box, the actual one is inside its template
+        /// </summary>
+        /// <param name="searchBox"></param>
+        public static void FocusSearch(AutoSuggestBox searchBox)
+        {
+            if (VisualTreeHelper.GetChildrenCount(searchBox) > 0 &&
+                VisualTreeHelper.GetChild(searchBox, 0) is Control inner)
+            {
+                inner.Focus(FocusState.Keyboard);
+            }
         }
 
         /// <summary>
@@ -40,7 +54,7 @@ namespace BangumiArchive.UIModule
                 }
                 if (suggestions.Count > 0)
                     sender.ItemsSource = suggestions.OrderByDescending(i => i.Series.Title.StartsWith(sender.Text, StringComparison.CurrentCultureIgnoreCase) ||
-                                                                            i.Series.SubTitle.StartsWith(sender.Text, StringComparison.CurrentCultureIgnoreCase)).ThenBy(i => i.Series.Title);
+                                                                            i.Series.SubTitle.StartsWith(sender.Text, StringComparison.CurrentCultureIgnoreCase)).ThenBy(i => i.Series.Title).ToList();
                 else
                     sender.ItemsSource = new string[] { "No results found" };
             }
@@ -88,7 +102,18 @@ namespace BangumiArchive.UIModule
         /// <param name="e"></param>
         public static void OnlyDigitBeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs e)
         {
-            e.Cancel = e.NewText.Any(c => !char.IsDigit(c));
+            e.Cancel = e.NewText.Any(c => c < '0' || c > '9');
+        }
+
+        /// <summary>
+        /// Show the actual value of a number that was left empty
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+        public static void FillEmptyNumber(object sender, RoutedEventArgs e)
+        {
+            TextBox TB = (TextBox)sender;
+            if (TB.Text.Length == 0) TB.Text = "0";
         }
 
         /// <summary>
@@ -99,19 +124,14 @@ namespace BangumiArchive.UIModule
         public static void CompanyTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
         {
             // Find suggestions for search
-            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput && sender.Text.Any())
+            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
             {
-                var suggestions = new List<string>();
-
-                foreach (string s in DataManager.CompanyHashSet)
-                {
-                    if (s.IndexOf(sender.Text, StringComparison.CurrentCultureIgnoreCase) >= 0)
-                        suggestions.Add(s);
-                }
-                if (suggestions.Count > 0)
-                    sender.ItemsSource = suggestions.OrderByDescending(i => i.StartsWith(sender.Text, StringComparison.CurrentCultureIgnoreCase));
-                else
-                    sender.ItemsSource = new string[] { "No results found" };
+                // Every suggestion can be chosen as company, so there is no "No results found" here
+                string text = sender.Text;
+                sender.ItemsSource = text.Length == 0 ? null : DataManager.GetCompanies()
+                    .Where(i => i.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                    .OrderByDescending(i => i.StartsWith(text, StringComparison.CurrentCultureIgnoreCase))
+                    .ToList();
             }
         }
     }
@@ -140,19 +160,19 @@ namespace BangumiArchive.UIModule
     }
 
     /// <summary>
-    /// Convert DateTime to DateTimeOffset
+    /// Convert between numbers and the text in their text box
     /// </summary>
-    public class TimeConverter : IValueConverter
+    public class NumberConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, string language)
         {
-            return new DateTimeOffset(((DateTime)value).ToUniversalTime());
-
+            return ((int)value).ToString(CultureInfo.InvariantCulture);
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, string language)
         {
-            return ((DateTimeOffset)value).DateTime;
+            // Empty while the user is typing
+            return int.TryParse((string)value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : 0;
         }
     }
 

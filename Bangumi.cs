@@ -5,6 +5,8 @@ using System.ComponentModel;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Runtime.Serialization;
+using System.Threading.Tasks;
+using System.Xml;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -39,6 +41,19 @@ namespace BangumiArchive
             Watched = new ObservableCollection<Series>();
             ToWatch = new ObservableCollection<Series>();
         }
+
+        /// <summary>
+        /// Fill in members missing from the file, constructors are skipped on deserialization
+        /// </summary>
+        [OnDeserialized]
+        private void OnDeserialized(StreamingContext context)
+        {
+            title ??= "";
+            Watched ??= new ObservableCollection<Series>();
+            ToWatch ??= new ObservableCollection<Series>();
+        }
+
+        public override string ToString() => Title;
 
         internal void OnPropertyChanged(string name)
         {
@@ -111,13 +126,23 @@ namespace BangumiArchive
 
         [DataMember]
         internal byte[] FlagByte;
+        /// <summary>
+        /// The decoded flag, decoded on first use and cached until the flag is changed
+        /// </summary>
         public BitmapImage Flag
         {
             get
             {
-                if (FlagByte == null)
-                    return null;
-                ByteToBitmap();
+                if (_flag == null && FlagByte != null && FlagByte.Length > 0)
+                {
+                    // Flags are never displayed larger than 40x40
+                    _flag = new BitmapImage
+                    {
+                        DecodePixelType = DecodePixelType.Logical,
+                        DecodePixelWidth = 40
+                    };
+                    _ = LoadBitmapAsync(_flag, FlagByte);
+                }
                 return _flag;
             }
         }
@@ -136,22 +161,50 @@ namespace BangumiArchive
             FlagByte = null;
         }
 
+        /// <summary>
+        /// Fill in members missing from the file, constructors are skipped on deserialization
+        /// </summary>
+        [OnDeserialized]
+        private void OnDeserialized(StreamingContext context)
+        {
+            title ??= "";
+            subtitle ??= "";
+            if (!Enum.IsDefined(typeof(Review), Rank)) Rank = (int)Review.NoRank;
+            Seasons ??= new ObservableCollection<Season>();
+            CVs ??= new ObservableCollection<string>();
+        }
+
+        /// <summary>
+        /// Replace the flag
+        /// </summary>
+        /// <param name="data"></param>
+        internal void SetFlag(byte[] data)
+        {
+            FlagByte = data;
+            _flag = null;
+            OnPropertyChanged("Flag");
+        }
+
         public bool HasSeason() { return Seasons.Count > 0; }
 
         public override string ToString() { return Title; }
 
         /// <summary>
-        /// Convert byte[] to bitmap image
+        /// Decode byte[] into the bitmap image
         /// </summary>
-        private void ByteToBitmap()
+        private static async Task LoadBitmapAsync(BitmapImage bitmap, byte[] data)
         {
-
-            if (_flag == null)
-                _flag = new BitmapImage();
-            using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-            _ = stream.WriteAsync(FlagByte.AsBuffer());
-            stream.Seek(0);
-            _ = _flag.SetSourceAsync(stream);
+            try
+            {
+                using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+                await stream.WriteAsync(data.AsBuffer());
+                stream.Seek(0);
+                await bitmap.SetSourceAsync(stream);
+            }
+            catch (Exception)
+            {
+                // Not a readable image, leave the flag blank
+            }
         }
 
         internal void OnPropertyChanged(string name)
@@ -211,10 +264,24 @@ namespace BangumiArchive
     /// Season class
     /// </summary>
     [DataContract]
-    internal class Season
+    internal class Season : INotifyPropertyChanged
     {
         [DataMember] internal string SeasonTitle;
-        [DataMember] internal DateTime Date;
+        // A calendar day, saved without UTC offset so that it is the same in every time zone
+        internal DateTime Date;
+        [DataMember(Name = "Date")]
+        private string DateText
+        {
+            get { return XmlConvert.ToString(Date, XmlDateTimeSerializationMode.Unspecified); }
+            set
+            {
+                // Older versions saved an offset, ignore it to keep the day as it was entered
+                int time = value.IndexOf('T');
+                int offset = time < 0 ? -1 : value.IndexOfAny(new[] { 'Z', '+', '-' }, time);
+                Date = XmlConvert.ToDateTime(offset < 0 ? value : value.Substring(0, offset),
+                    XmlDateTimeSerializationMode.Unspecified);
+            }
+        }
         [DataMember] internal string Company;
         [DataMember] internal ObservableCollection<Song> Songs;
         [DataMember] internal int Episode;
@@ -225,7 +292,7 @@ namespace BangumiArchive
         public Season()
         {
             SeasonTitle = "";
-            Date = DateTime.Today;
+            Date = DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Unspecified);
             Company = "";
             Songs = new ObservableCollection<Song>();
             Extra = 0;
@@ -233,6 +300,44 @@ namespace BangumiArchive
             Episode = 12;
             Length = 24;
         }
+
+        /// <summary>
+        /// Fill in members missing from the file, constructors are skipped on deserialization
+        /// </summary>
+        [OnDeserialized]
+        private void OnDeserialized(StreamingContext context)
+        {
+            SeasonTitle ??= "";
+            Company ??= "";
+            Songs ??= new ObservableCollection<Song>();
+        }
+
+        /// <summary>
+        /// The date in the form used by CalendarDatePicker
+        /// </summary>
+        internal DateTimeOffset? PickerDate
+        {
+            get
+            {
+                if (Date.Year < 1900) return null;
+                return new DateTimeOffset(DateTime.SpecifyKind(Date, DateTimeKind.Local));
+            }
+            set
+            {
+                if (value is DateTimeOffset picked)
+                {
+                    DateTime day = DateTime.SpecifyKind(picked.LocalDateTime.Date, DateTimeKind.Unspecified);
+                    if (day != Date.Date) Date = day;
+                }
+                else
+                {
+                    // A season always has a date, show the current one again when it is deselected
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("PickerDate"));
+                }
+            }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
     }
 
     [DataContract]
@@ -244,5 +349,8 @@ namespace BangumiArchive
         {
             Name = "";
         }
+
+        [OnDeserialized]
+        private void OnDeserialized(StreamingContext context) => Name ??= "";
     }
 }

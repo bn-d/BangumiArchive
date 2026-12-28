@@ -1,10 +1,10 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Windows.ApplicationModel;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
 
 namespace BangumiArchive.UIModule
 {
@@ -38,8 +38,29 @@ namespace BangumiArchive.UIModule
         {
             InitializeComponent();
             DataContextChanged += (s, e) => Bindings.Update();
+        }
 
-            Refresh();
+        /// <summary>
+        /// This page is cached, show the latest numbers
+        /// </summary>
+        /// <param name="e"></param>
+        protected override void OnNavigatedTo(NavigationEventArgs e) => Refresh();
+
+        /// <summary>
+        /// Collect the songs of the current notebook
+        /// </summary>
+        public static void UpdateSongList()
+        {
+            SongList = DataManager.WatchedIdx.Aggregate(new ObservableCollection<string>(),
+                (acc, cur) =>
+                {
+                    foreach (Season s in cur.Series.Seasons)
+                    {
+                        foreach (Song ss in s.Songs)
+                            acc.Add(string.Format("{0}    -    {1}", cur.Series.Title, ss.Name));
+                    }
+                    return acc;
+                });
         }
 
         /// <summary>
@@ -50,16 +71,16 @@ namespace BangumiArchive.UIModule
             seriesNum = DataManager.WatchedIdx.Count;
 
             {
-                int totalMin = DataManager.WatchedIdx.Sum(cur =>
+                long totalMin = DataManager.WatchedIdx.Sum(cur =>
                 {
-                    int temp = 0;
+                    long temp = 0;
                     foreach (Season s in cur.Series.Seasons)
                     {
-                        temp += (s.Episode + s.Extra) * s.Length * s.Time;
+                        temp += ((long)s.Episode + s.Extra) * s.Length * s.Time;
                     }
                     return temp;
                 });
-                totalTime = new TimeSpan(0, 0, totalMin, 0);
+                totalTime = new TimeSpan(totalMin * TimeSpan.TicksPerMinute);
             }
 
             watchingNum = DataManager.WatchedIdx.Count(cur => cur.Series.IsWatching);
@@ -68,7 +89,7 @@ namespace BangumiArchive.UIModule
 
             {
                 int reviewedTotal = DataManager.WatchedIdx.Sum(cur => 5 - (int)cur.Series.Review);
-                reviewAvg = (float)reviewedTotal / reviewNum;
+                reviewAvg = reviewNum == 0 ? 0 : (float)reviewedTotal / reviewNum;
             }
 
             reviewRank = DataManager.WatchedIdx.Aggregate(
@@ -83,67 +104,29 @@ namespace BangumiArchive.UIModule
 
             // Count company related statistics
             {
-                Dictionary<string, int> companyDict = DataManager.WatchedIdx.Aggregate(new Dictionary<string, int>(),
-                    (acc, cur) =>
-                    {
-                        foreach (Season s in cur.Series.Seasons)
-                        {
-                            if (!acc.ContainsKey(s.Company))
-                            { acc[s.Company] = 0; }
+                var companies = DataManager.WatchedIdx
+                    .SelectMany(cur => cur.Series.Seasons, (cur, s) => new { s.Company, cur.Series.Review })
+                    .Where(cur => cur.Company.Length > 0)
+                    .GroupBy(cur => cur.Company)
+                    .ToList();
+                companyNum = companies.Count;
 
-                            acc[s.Company] += 1;
-                        }
-                        return acc;
-                    });
-                var companys = companyDict.Keys;
-                companyRank = companys.Aggregate(new ObservableCollection<NamePair>(), (acc, cur) =>
-                {
-                    if (companyDict[cur] >= 4)
-                    {
-                        acc.Add(new NamePair(cur, companyDict[cur]));
-                    }
-                    return acc;
-                });
-                companyRank = new ObservableCollection<NamePair>(companyRank.OrderByDescending(i => i.Second));
+                var ranked = companies.Where(g => g.Count() >= 4).ToList();
+                companyRank = new ObservableCollection<NamePair>(ranked
+                    .Select(g => new NamePair(g.Key, g.Count()))
+                    .OrderByDescending(i => i.Second));
 
-                companyNum = companys.Count;
-
-                Dictionary<string, int> companyReviewDict = DataManager.WatchedIdx.Aggregate(new Dictionary<string, int>(),
-                    (acc, cur) =>
-                    {
-                        foreach (Season s in cur.Series.Seasons)
-                        {
-                            if (!acc.ContainsKey(s.Company))
-                                acc[s.Company] = 0;
-
-                            acc[s.Company] += 5 - (int)cur.Series.Review;
-                        }
-                        return acc;
-                    });
-                companyReviewRank = companys.Aggregate(new ObservableCollection<NamePair>(), (acc, cur) =>
-                {
-                    if (companyDict[cur] >= 4)
-                    {
-                        float avg = (float)(int)((float)companyReviewDict[cur] / companyDict[cur] * 100) / 100;
-                        acc.Add(new NamePair(cur, avg));
-                    }
-                    return acc;
-                });
-                companyReviewRank = new ObservableCollection<NamePair>(companyReviewRank.OrderByDescending(i => i.Second));
+                // Same as the overall average, series without a rank don't count
+                companyReviewRank = new ObservableCollection<NamePair>(ranked
+                    .Select(g => new NamePair(g.Key, (float)Math.Round(g
+                        .Where(cur => cur.Review != Review.NoRank)
+                        .Select(cur => 5 - (int)cur.Review)
+                        .DefaultIfEmpty(0).Average(), 2)))
+                    .OrderByDescending(i => i.Second));
             }
 
             // Count song related statistics
-            SongList = DataManager.WatchedIdx.Aggregate(new ObservableCollection<string>(),
-                (acc, cur) =>
-                {
-                    foreach (Season s in cur.Series.Seasons)
-                    {
-                        foreach (Song ss in s.Songs)
-                            acc.Add(string.Format("{0}    -    {1}", cur.Series.Title, ss.Name));
-                    }
-                    return acc;
-                });
-
+            UpdateSongList();
             songNum = SongList.Count;
 
             Bindings.Update();

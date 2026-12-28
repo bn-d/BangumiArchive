@@ -5,14 +5,13 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Runtime.Serialization;
-using System.Text;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
-using Windows.Security.Cryptography;
-using Windows.Security.Cryptography.Core;
+using System.Xml;
 using Windows.Storage;
-using Windows.Storage.Pickers;
+using Windows.Storage.AccessCache;
+using Windows.Storage.Provider;
 using Windows.Storage.Streams;
-using Windows.UI.Popups;
 using BangumiArchiveType =
     System.Collections.ObjectModel.ObservableCollection<BangumiArchive.BangumiNotebook>;
 
@@ -25,18 +24,17 @@ namespace BangumiArchive
     {
         public int Index;
         public bool Watched;
+        public Series Series { get; }
 
-        public SeriesIndex(int index, bool watched)
+        public SeriesIndex(Series series, int index, bool watched)
         {
+            Series = series;
             Index = index;
             Watched = watched;
         }
 
         public string IndexString =>
             Watched ? (Index + 1).ToString() : "";
-        public Series Series =>
-            Watched ? DataManager.WatchedSeries[Index] : DataManager.ToWatchSeries[Index];
-        public Series S => Series;
 
         public override string ToString() { return Series.Title; }
     }
@@ -46,20 +44,30 @@ namespace BangumiArchive
     /// </summary>
     public static class DataManager
     {
-        private static string ArchiveFileName = "BangumiArchive.xml";
+        public const string FileExtension = ".bgmarc";
+        public const string LegacyExtension = ".xml";
+
+        // Where versions without archive files kept the data
+        private const string LegacyFileName = "BangumiArchive.xml";
+        private const string LegacyOfferedKey = "LegacyOffered";
+        private const string LegacyDoneKey = "LegacyDone";
+        private const string LastFileToken = "LastArchive";
+
+        private static readonly DataContractSerializer Serializer =
+            new DataContractSerializer(typeof(BangumiArchiveType));
 
         private static int ArcIndex = 0;
         internal static BangumiArchiveType Archive;
         private static ObservableCollection<SeriesIndex> WatchedIndices;
         private static ObservableCollection<SeriesIndex> ToWatchIndices;
 
-        private static string SeriesListHash = "";
-        public static HashSet<string> CompanyHashSet;
+        // Hash of the archive as last read from or written to file, null if it is in no file yet
+        private static byte[] SavedHash;
 
-        public static ApplicationDataContainer LocalSettings =
-            ApplicationData.Current.LocalSettings;
-        public static StorageFolder LocalFolder =
-            ApplicationData.Current.LocalFolder;
+        /// <summary>
+        /// The opened file, null if the archive has not been saved to a file yet
+        /// </summary>
+        public static StorageFile CurrentFile { get; private set; }
 
         internal static ObservableCollection<Series> WatchedSeries
         {
@@ -75,61 +83,172 @@ namespace BangumiArchive
         }
         public static ObservableCollection<SeriesIndex> ToWatchIdx => ToWatchIndices;
 
-        private static HashAlgorithmProvider md5 = HashAlgorithmProvider.OpenAlgorithm(HashAlgorithmNames.Md5);
-
         /// <summary>
-        /// Initialize all the required data
+        /// Start with a new empty archive
         /// </summary>
-        public static async Task InitializeData()
+        public static void NewArchive()
         {
-            await ReadDataFromLocal();
-            ResetAll();
+            var archive = new BangumiArchiveType { new BangumiNotebook("New Notebook") };
+            SetArchive(archive, null, ComputeHash(Serialize(archive)));
         }
 
         /// <summary>
-        /// Reset all temporary data
+        /// Open an archive file. If it can't be read this throws and the current archive is kept.
         /// </summary>
-        public static void ResetAll()
+        /// <param name="file"></param>
+        public static async Task OpenAsync(StorageFile file)
         {
-            ResetSeriesIndices();
-            SetCompanyList();
-        }
+            var (archive, hash) = await ReadAsync(file);
 
-        /// <summary>
-        /// Save all data to file and update company list
-        /// </summary>
-        public static void SaveData()
-        {
-            WriteDataToLocal();
-            SetCompanyList();
-        }
-
-        /// <summary>
-        /// Create a set of all the company
-        /// </summary>
-        public static void SetCompanyList()
-        {
-            CompanyHashSet = new HashSet<string>();
-            foreach (Series a in WatchedSeries)
+            if (string.Equals(file.FileType, FileExtension, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (Season s in a.Seasons)
-                {
-                    CompanyHashSet.Add(s.Company);
-                }
+                SetArchive(archive, file, hash);
+                RememberFile(file);
             }
+            else
+            {
+                // XML exported by older versions, has to be saved as a new archive file
+                SetArchive(archive, null, null);
+            }
+        }
+
+        /// <summary>
+        /// Open the data older versions kept in local storage, until an archive is saved after this.
+        /// The local copy is never modified or deleted.
+        /// </summary>
+        /// <returns>false if there is no such data</returns>
+        public static async Task<bool> OpenLegacyAsync()
+        {
+            var settings = ApplicationData.Current.LocalSettings.Values;
+            if (settings.ContainsKey(LegacyDoneKey)) return false;
+
+            IStorageItem item = await ApplicationData.Current.LocalFolder.TryGetItemAsync(LegacyFileName);
+            if (!(item is StorageFile file)) return false;
+
+            // Also if it turns out to be unreadable, or it would be tried on every launch
+            settings[LegacyOfferedKey] = true;
+            await OpenAsync(file);
+            return true;
+        }
+
+        /// <summary>
+        /// Open the file used last time
+        /// </summary>
+        /// <returns>false if there is no such file</returns>
+        public static async Task<bool> OpenLastAsync()
+        {
+            var list = StorageApplicationPermissions.FutureAccessList;
+            if (!list.ContainsItem(LastFileToken)) return false;
+
+            await OpenAsync(await list.GetFileAsync(LastFileToken));
+            return true;
+        }
+
+        /// <summary>
+        /// Write the archive to a file, which becomes the current file. Throws if it can't be written.
+        /// </summary>
+        /// <param name="file"></param>
+        public static async Task SaveAsync(StorageFile file)
+        {
+            byte[] data = Serialize(Archive);
+
+            // Let sync providers such as OneDrive wait for the complete file
+            CachedFileManager.DeferUpdates(file);
+            await FileIO.WriteBytesAsync(file, data);
+            FileUpdateStatus status = await CachedFileManager.CompleteUpdatesAsync(file);
+            if (status != FileUpdateStatus.Complete && status != FileUpdateStatus.CompleteAndRenamed)
+                throw new IOException(string.Format("{0} could not be updated ({1}).", file.Name, status));
+
+            CurrentFile = file;
+            SavedHash = ComputeHash(data);
+            RememberFile(file);
+
+            // Once the old data has been offered, saving any archive settles which one is in use
+            var settings = ApplicationData.Current.LocalSettings.Values;
+            if (settings.ContainsKey(LegacyOfferedKey)) settings[LegacyDoneKey] = true;
         }
 
         /// <summary>
         /// Check whether data have changed since last saving
         /// </summary>
         /// <returns></returns>
-        public static bool IsDataChanged()
-        {
-            string curHash = ComputeHash();
-            if (!SeriesListHash.Equals(curHash))
-                return true;
+        public static bool IsDataChanged() =>
+            SavedHash == null || !SavedHash.SequenceEqual(ComputeHash(Serialize(Archive)));
 
-            return false;
+        /// <summary>
+        /// All the companies in the current notebook
+        /// </summary>
+        public static IEnumerable<string> GetCompanies() =>
+            WatchedSeries.SelectMany(a => a.Seasons).Select(s => s.Company)
+                .Where(c => !string.IsNullOrEmpty(c)).Distinct();
+
+        /// <summary>
+        /// Replace the whole archive
+        /// </summary>
+        private static void SetArchive(BangumiArchiveType archive, StorageFile file, byte[] savedHash)
+        {
+            Archive = archive;
+            ArcIndex = 0;
+            CurrentFile = file;
+            SavedHash = savedHash;
+            ResetSeriesIndices();
+        }
+
+        /// <summary>
+        /// Reopen this file on the next launch
+        /// </summary>
+        private static void RememberFile(StorageFile file)
+        {
+            try
+            {
+                StorageApplicationPermissions.FutureAccessList.AddOrReplace(LastFileToken, file);
+            }
+            catch (Exception)
+            {
+                // Some locations can't be remembered, the file itself is still usable
+            }
+        }
+
+        /// <summary>
+        /// Read an archive and its hash
+        /// </summary>
+        private static async Task<(BangumiArchiveType, byte[])> ReadAsync(StorageFile file)
+        {
+            IBuffer buffer = await FileIO.ReadBufferAsync(file);
+
+            return await Task.Run(() =>
+            {
+                BangumiArchiveType archive = null;
+                try
+                {
+                    using Stream stream = buffer.AsStream();
+                    archive = (BangumiArchiveType)Serializer.ReadObject(stream);
+                }
+                catch (SerializationException) { }
+                catch (XmlException) { }
+                catch (FormatException) { }
+
+                if (archive == null)
+                    throw new InvalidDataException(file.Name + " is not a valid Bangumi archive.");
+                if (archive.Count == 0) archive.Add(new BangumiNotebook("New Notebook"));
+
+                // Hash what would be written rather than the file itself, so files
+                // formatted differently don't count as changed
+                return (archive, ComputeHash(Serialize(archive)));
+            });
+        }
+
+        private static byte[] Serialize(BangumiArchiveType archive)
+        {
+            using MemoryStream stream = new MemoryStream();
+            Serializer.WriteObject(stream, archive);
+            return stream.ToArray();
+        }
+
+        private static byte[] ComputeHash(byte[] data)
+        {
+            using SHA256 sha = SHA256.Create();
+            return sha.ComputeHash(data);
         }
 
         /// <summary>
@@ -138,162 +257,9 @@ namespace BangumiArchive
         private static void ResetSeriesIndices()
         {
             WatchedIndices = new ObservableCollection<SeriesIndex>(
-                Enumerable.Range(0, WatchedSeries.Count).Select(i => new SeriesIndex(i, true)));
+                WatchedSeries.Select((s, i) => new SeriesIndex(s, i, true)));
             ToWatchIndices = new ObservableCollection<SeriesIndex>(
-                Enumerable.Range(0, ToWatchSeries.Count).Select(i => new SeriesIndex(i, false)));
-        }
-
-        /// <summary>
-        /// Compute the hash of an object
-        /// </summary>
-        /// <param name="obj"></param>
-        /// <returns></returns> 
-        // Reference: https://alexmg.com/posts/compute-any-hash-for-any-object-in-c
-        private static string ComputeHash()
-        {
-            DataContractSerializer serializer = new DataContractSerializer(typeof(BangumiArchiveType));
-            using (MemoryStream memoryStream = new MemoryStream())
-            {
-                serializer.WriteObject(memoryStream, Archive);
-                return ComputeStreamHash(memoryStream);
-            }
-        }
-
-        /// <summary>
-        /// Compute the hash of a memory stream
-        /// </summary>
-        /// <param name="memoryStream"></param>
-        /// <returns></returns>
-        private static string ComputeStreamHash(MemoryStream memoryStream)
-        {
-            memoryStream.Position = 0;
-            IBuffer buffHash = md5.HashData(memoryStream.GetWindowsRuntimeBuffer());
-            return CryptographicBuffer.EncodeToBase64String(buffHash);
-        }
-
-        /// <summary>
-        /// Write data to local storage
-        /// </summary>
-        public static async void WriteDataToLocal()
-        {
-            using MemoryStream memoryStream = new MemoryStream();
-            using StreamReader reader = new StreamReader(memoryStream);
-
-            DataContractSerializer serializer =
-                new DataContractSerializer(typeof(BangumiArchiveType));
-            serializer.WriteObject(memoryStream, Archive);
-            memoryStream.Position = 0;
-
-            StorageFile file = await LocalFolder.CreateFileAsync(ArchiveFileName,
-                CreationCollisionOption.ReplaceExisting);
-            await FileIO.WriteTextAsync(file, reader.ReadToEnd());
-
-            SeriesListHash = ComputeStreamHash(memoryStream);
-        }
-
-        /// <summary>
-        /// Read data from local storage
-        /// </summary>
-        public static async Task<bool> ReadDataFromLocal()
-        {
-            try
-            {
-                StorageFile file = await LocalFolder.GetFileAsync(ArchiveFileName);
-                string xml = await FileIO.ReadTextAsync(file);
-
-                using Stream stream = new MemoryStream();
-
-                byte[] data = Encoding.UTF8.GetBytes(xml);
-                stream.Write(data, 0, data.Length);
-                stream.Position = 0;
-                DataContractSerializer deserializer = new DataContractSerializer(typeof(BangumiArchiveType));
-                Archive = (BangumiArchiveType)deserializer.ReadObject(stream);
-
-                SeriesListHash = ComputeStreamHash((MemoryStream)stream);
-            }
-            catch (Exception)
-            {
-                Archive = new BangumiArchiveType
-                {
-                    new BangumiNotebook("New Notebook")
-                };
-                return false;
-            }
-            return true;
-        }
-
-        /// <summary>
-        /// Export data to user selected location
-        /// </summary>
-        public static async void ExportArchive()
-        {
-            FileSavePicker savePicker = new FileSavePicker
-            {
-                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-                SuggestedFileName = ArchiveFileName,
-                FileTypeChoices = { { "XML", new List<string>() { ".xml" } } }
-            };
-
-            var file = await savePicker.PickSaveFileAsync();
-
-            if (file == null) return;
-
-            using MemoryStream memoryStream = new MemoryStream();
-            using StreamReader reader = new StreamReader(memoryStream);
-
-            DataContractSerializer serializer = new DataContractSerializer(typeof(BangumiArchiveType));
-            serializer.WriteObject(memoryStream, Archive);
-            memoryStream.Position = 0;
-
-            await FileIO.WriteTextAsync(file, reader.ReadToEnd());
-
-            var dialog = new MessageDialog(string.Format("{0} Bangumi Notebook successfully exported",
-                Archive.Count), "Export succeeded");
-            await dialog.ShowAsync();
-        }
-
-        /// <summary>
-        /// Import data from user selected file
-        /// </summary>
-        public static async Task<bool> ImportArchive()
-        {
-            // Load the flag of the data through file picker
-            FileOpenPicker openPicker = new FileOpenPicker
-            {
-                ViewMode = PickerViewMode.Thumbnail,
-                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-                FileTypeFilter = { ".xml" }
-            };
-
-            try
-            {
-                StorageFile file = await openPicker.PickSingleFileAsync();
-
-                if (file == null) return false;
-
-                string xml = await FileIO.ReadTextAsync(file);
-
-                using (Stream stream = new MemoryStream())
-                {
-                    byte[] data = Encoding.UTF8.GetBytes(xml);
-                    stream.Write(data, 0, data.Length);
-                    stream.Position = 0;
-                    DataContractSerializer deserializer = new DataContractSerializer(typeof(BangumiArchiveType));
-                    Archive = (BangumiArchiveType)deserializer.ReadObject(stream);
-
-                    var dialog = new MessageDialog(string.Format("{0} Bangumi Notebook successfully imported",
-                        Archive.Count), "Import succeeded");
-                    await dialog.ShowAsync();
-                }
-                ResetSeriesIndices();
-            }
-            catch (Exception e)
-            {
-                var dialog = new MessageDialog(e.ToString(), "Import Failed");
-                await dialog.ShowAsync();
-                return false;
-            }
-            return true;
+                ToWatchSeries.Select((s, i) => new SeriesIndex(s, i, false)));
         }
 
         public class Notebook
@@ -314,7 +280,8 @@ namespace BangumiArchive
             /// <param name="dataContext"></param>
             public static bool Remove(BangumiNotebook notebook)
             {
-                int index = Archive.ToList().FindIndex(cur => cur == notebook);
+                int index = Archive.IndexOf(notebook);
+                if (index < 0) return false;
 
                 // Add new notebook if this is the last one
                 if (Archive.Count <= 1)
@@ -326,7 +293,7 @@ namespace BangumiArchive
                 if (index == ArcIndex)
                 {
                     ArcIndex = 0;
-                    ResetAll();
+                    ResetSeriesIndices();
                     return true;
                 }
                 else if (index < ArcIndex)
@@ -342,7 +309,7 @@ namespace BangumiArchive
             /// <param name="notebook"></param>
             public static bool Change(BangumiNotebook notebook)
             {
-                return Change(Archive.ToList().FindIndex(cur => cur == notebook));
+                return Change(Archive.IndexOf(notebook));
             }
 
             /// <summary>
@@ -351,10 +318,10 @@ namespace BangumiArchive
             /// <param name="clickedItem"></param>
             public static bool Change(int index)
             {
-                if (ArcIndex == index) return false;
+                if (index < 0 || ArcIndex == index) return false;
 
                 ArcIndex = index;
-                ResetAll();
+                ResetSeriesIndices();
                 return true;
             }
         }
@@ -369,8 +336,9 @@ namespace BangumiArchive
             public static SeriesIndex Add(string name)
             {
                 int index = WatchedSeries.Count;
-                WatchedSeries.Add(new Series(name));
-                WatchedIndices.Add(new SeriesIndex(index, true));
+                Series series = new Series(name);
+                WatchedSeries.Add(series);
+                WatchedIndices.Add(new SeriesIndex(series, index, true));
 
                 return WatchedIndices[index];
             }
@@ -386,10 +354,11 @@ namespace BangumiArchive
             public static SeriesIndex Add(string name)
             {
                 int index = ToWatchSeries.Count;
-                ToWatchSeries.Add(new Series(name));
-                ToWatchIndices.Add(new SeriesIndex(index, false));
+                Series series = new Series(name);
+                ToWatchSeries.Add(series);
+                ToWatchIndices.Add(new SeriesIndex(series, index, false));
 
-                return WatchedIndices[index];
+                return ToWatchIndices[index];
             }
 
             /// <summary>
@@ -401,8 +370,9 @@ namespace BangumiArchive
             {
                 int watchedIndex = WatchedSeries.Count;
 
-                WatchedSeries.Add(ToWatchSeries[index]);
-                WatchedIndices.Add(new SeriesIndex(watchedIndex, true));
+                Series series = ToWatchSeries[index];
+                WatchedSeries.Add(series);
+                WatchedIndices.Add(new SeriesIndex(series, watchedIndex, true));
 
                 Remove(index);
 

@@ -113,6 +113,7 @@
     </Compile>
     <Compile Include="Bangumi.cs" />
     <Compile Include="DataManager.cs" />
+    <Compile Include="UIModule\ArchiveCommands.cs" />
     <Compile Include="UIModule\MainPage.xaml.cs">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
