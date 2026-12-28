@@ -20,13 +20,6 @@
             QuerySubmitted="{x:Bind local:UIDictionary.SearchQuerySubmitted}"/>
     </ControlTemplate>
 
-    <ControlTemplate x:Key="SaveButton" TargetType="AppBarButton">
-        <AppBarButton 
-            Icon="Save" AutomationProperties.Name="Save" Click="{x:Bind local:ArchiveCommands.Save}" Width="60"
-            ToolTipService.ToolTip="Save (Ctrl+S)"
-            ToolTipService.Placement="Bottom"/>
-    </ControlTemplate>
-
     <Style x:Key="CompactFlyoutStyle" TargetType="FlyoutPresenter">
         <Setter Property="Margin" Value="0"/>
         <Setter Property="Padding" Value="0"/>

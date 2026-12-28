@@ -112,7 +112,6 @@
                 <AppBarButton 
                     Icon="Add" Click="{x:Bind local:MainView.AddSeriesClickAsync}" Width="60"
                     ToolTipService.ToolTip="Add Series (Ctrl+Shift+N)" ToolTipService.Placement="Bottom"/>
-                <AppBarButton Template="{StaticResource SaveButton}"/>
             </CommandBar>
         </Grid>
     </SplitView>

@@ -32,6 +32,54 @@
 
     <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" KeyboardAcceleratorPlacementMode="Hidden">
         <Pivot Name="MainPivot">
+            <!-- In the header, so that the tabs make room for it in a narrow window -->
+            <Pivot.RightHeader>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,5,0,0">
+                    <AppBarButton 
+                        Icon="Page2" Height="40" Width="48"
+                        Click="{x:Bind local:ArchiveCommands.New}" 
+                        AutomationProperties.Name="New Archive"
+                        ToolTipService.ToolTip="New Archive (Ctrl+N)" ToolTipService.Placement="Bottom"/>
+                    <AppBarButton 
+                        Icon="OpenFile" Height="40" Width="48"
+                        Click="{x:Bind local:ArchiveCommands.Open}" 
+                        AutomationProperties.Name="Open"
+                        ToolTipService.ToolTip="Open (Ctrl+O)" ToolTipService.Placement="Bottom"/>
+                    <AppBarButton 
+                        Icon="Save" Height="40" Width="48"
+                        Click="{x:Bind local:ArchiveCommands.Save}" 
+                        AutomationProperties.Name="Save"
+                        ToolTipService.ToolTip="Save (Ctrl+S)" ToolTipService.Placement="Bottom"/>
+                    <AppBarButton 
+                        Icon="SaveLocal" Height="40" Width="48"
+                        Click="{x:Bind local:ArchiveCommands.SaveAs}" 
+                        AutomationProperties.Name="Save As"
+                        ToolTipService.ToolTip="Save As (Ctrl+Shift+S)" ToolTipService.Placement="Bottom"/>
+                    <AppBarSeparator Height="40"/>
+                    <AppBarButton 
+                        Icon="Library" Height="40" Width="48"
+                        AutomationProperties.Name="Notebooks"
+                        ToolTipService.ToolTip="Notebooks" ToolTipService.Placement="Bottom">
+                        <AppBarButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterStyle="{StaticResource CompactFlyoutStyle}">
+                                <StackPanel>
+                                    <ListView ItemsSource="{x:Bind global:DataManager.Archive}"
+                                              ItemTemplate="{StaticResource NotebookItem}"
+                                              IsItemClickEnabled="True" ItemClick="NotebookItemClick"
+                                              SelectionMode="None"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <AppBarButton 
+                                            Icon="Add" Height="40" Width="60"
+                                            Click="AddNotebookClickAsync" 
+                                            ToolTipService.ToolTip="Add Notebook" ToolTipService.Placement="Bottom"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </AppBarButton.Flyout>
+                    </AppBarButton>
+                </StackPanel>
+            </Pivot.RightHeader>
+
             <PivotItem Header="Main" Background="Black">
                 <Grid ScrollViewer.VerticalScrollBarVisibility="Disabled" Background="Black">
                     <Grid.RowDefinitions>
@@ -105,45 +153,5 @@
                 <Frame x:Name="StatisticsFrame"/>
             </PivotItem>
         </Pivot>
-
-        <AppBarButton 
-            Icon="Library" 
-            Height="40"  Margin="0,5,0,0"
-            HorizontalAlignment="Right" VerticalAlignment="Top"
-            AutomationProperties.Name="Notebooks and File"
-            ToolTipService.ToolTip="Notebooks and File" ToolTipService.Placement="Bottom">
-            <AppBarButton.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterStyle="{StaticResource CompactFlyoutStyle}">
-                    <StackPanel>
-                        <ListView ItemsSource="{x:Bind global:DataManager.Archive}"
-                                  ItemTemplate="{StaticResource NotebookItem}"
-                                  IsItemClickEnabled="True" ItemClick="NotebookItemClick"
-                                  SelectionMode="None"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <AppBarButton 
-                                Icon="Add" Height="40" Width="60"
-                                Click="AddNotebookClickAsync" 
-                                ToolTipService.ToolTip="Add Notebook" ToolTipService.Placement="Bottom"/>
-                            <AppBarSeparator Height="40"/>
-                            <AppBarButton 
-                                Icon="Page2" Height="40" Width="60"
-                                Click="{x:Bind local:ArchiveCommands.New}" 
-                                AutomationProperties.Name="New Archive"
-                                ToolTipService.ToolTip="New Archive (Ctrl+N)" ToolTipService.Placement="Bottom"/>
-                            <AppBarButton 
-                                Icon="OpenFile" Height="40" Width="60"
-                                Click="{x:Bind local:ArchiveCommands.Open}" 
-                                AutomationProperties.Name="Open"
-                                ToolTipService.ToolTip="Open (Ctrl+O)" ToolTipService.Placement="Bottom"/>
-                            <AppBarButton 
-                                Icon="SaveLocal" Height="40" Width="60"
-                                Click="{x:Bind local:ArchiveCommands.SaveAs}" 
-                                AutomationProperties.Name="Save As"
-                                ToolTipService.ToolTip="Save As (Ctrl+Shift+S)" ToolTipService.Placement="Bottom"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Flyout>
-            </AppBarButton.Flyout>
-        </AppBarButton>
     </Grid>
 </Page>

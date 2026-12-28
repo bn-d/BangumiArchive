@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Library wall -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#4B3C35"/>
+  <g transform="translate(128 128) scale(1.08) translate(-130 -131)">
+    <!-- Two spines -->
+    <rect x="44" y="72" width="34" height="122" rx="5" fill="#C2A36B"/>
+    <rect x="44" y="92" width="34" height="9" fill="#4B3C35" opacity=".55"/>
+    <rect x="44" y="166" width="34" height="9" fill="#4B3C35" opacity=".55"/>
+    <rect x="84" y="52" width="38" height="142" rx="5" fill="#A9674F"/>
+    <rect x="84" y="74" width="38" height="9" fill="#E8DEC8" opacity=".75"/>
+    <rect x="84" y="164" width="38" height="9" fill="#E8DEC8" opacity=".75"/>
+    <!-- Leaning book with a play symbol on the cover -->
+    <g transform="rotate(-10 147 194)">
+      <rect x="147" y="66" width="70" height="128" rx="6" fill="#E8DEC8"/>
+      <path d="M170 108l32 22-32 22z" fill="#4B3C35" stroke="#4B3C35" stroke-width="7" stroke-linejoin="round"/>
+    </g>
+    <!-- Shelf -->
+    <rect x="34" y="196" width="188" height="13" rx="6" fill="#9C7853"/>
+  </g>
+</svg>

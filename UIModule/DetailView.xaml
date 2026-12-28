@@ -223,7 +223,6 @@
             <AppBarButton 
                     Icon="Add" Click="AddSeriesClick" Width="60"
                     ToolTipService.ToolTip="Add Series (Ctrl+Shift+N)" ToolTipService.Placement="Bottom"/>
-            <AppBarButton Template="{StaticResource SaveButton}"/>
         </CommandBar>
     </Grid>
 </Page>

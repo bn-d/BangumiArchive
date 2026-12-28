@@ -10,7 +10,7 @@
   <Identity
     Name="BangumiArchive"
     Publisher="CN=bn-d"
-    Version="3.0.0.0" />
+    Version="3.1.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="4f2e73ad-abfa-43fc-a37e-0e02a22741ff" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -45,6 +45,7 @@
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="bgmarc">
             <uap:DisplayName>Bangumi Archive</uap:DisplayName>
+            <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.bgmarc</uap:FileType>
             </uap:SupportedFileTypes>
