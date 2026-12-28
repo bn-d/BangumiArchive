@@ -15,9 +15,6 @@ namespace BangumiArchive.UIModule
 {
     public partial class UIDictionary
     {
-        // Longer than any number needed, while the statistics can't overflow
-        private const int MaxDigits = 4;
-
         public UIDictionary()
         {
             InitializeComponent();
@@ -105,7 +102,7 @@ namespace BangumiArchive.UIModule
         /// <param name="e"></param>
         public static void OnlyDigitBeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs e)
         {
-            e.Cancel = e.NewText.Length > MaxDigits || e.NewText.Any(c => c < '0' || c > '9');
+            e.Cancel = e.NewText.Any(c => c < '0' || c > '9');
         }
 
         /// <summary>

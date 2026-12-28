@@ -4,6 +4,7 @@ using System.Linq;
 using Windows.ApplicationModel;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
 
 namespace BangumiArchive.UIModule
 {
@@ -37,8 +38,29 @@ namespace BangumiArchive.UIModule
         {
             InitializeComponent();
             DataContextChanged += (s, e) => Bindings.Update();
+        }
 
-            Refresh();
+        /// <summary>
+        /// This page is cached, show the latest numbers
+        /// </summary>
+        /// <param name="e"></param>
+        protected override void OnNavigatedTo(NavigationEventArgs e) => Refresh();
+
+        /// <summary>
+        /// Collect the songs of the current notebook
+        /// </summary>
+        public static void UpdateSongList()
+        {
+            SongList = DataManager.WatchedIdx.Aggregate(new ObservableCollection<string>(),
+                (acc, cur) =>
+                {
+                    foreach (Season s in cur.Series.Seasons)
+                    {
+                        foreach (Song ss in s.Songs)
+                            acc.Add(string.Format("{0}    -    {1}", cur.Series.Title, ss.Name));
+                    }
+                    return acc;
+                });
         }
 
         /// <summary>
@@ -104,17 +126,7 @@ namespace BangumiArchive.UIModule
             }
 
             // Count song related statistics
-            SongList = DataManager.WatchedIdx.Aggregate(new ObservableCollection<string>(),
-                (acc, cur) =>
-                {
-                    foreach (Season s in cur.Series.Seasons)
-                    {
-                        foreach (Song ss in s.Songs)
-                            acc.Add(string.Format("{0}    -    {1}", cur.Series.Title, ss.Name));
-                    }
-                    return acc;
-                });
-
+            UpdateSongList();
             songNum = SongList.Count;
 
             Bindings.Update();

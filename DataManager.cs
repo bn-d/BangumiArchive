@@ -49,7 +49,8 @@ namespace BangumiArchive
 
         // Where versions without archive files kept the data
         private const string LegacyFileName = "BangumiArchive.xml";
-        private const string LegacyMigratedKey = "LegacyMigrated";
+        private const string LegacyOfferedKey = "LegacyOffered";
+        private const string LegacyDoneKey = "LegacyDone";
         private const string LastFileToken = "LastArchive";
 
         private static readonly DataContractSerializer Serializer =
@@ -62,7 +63,6 @@ namespace BangumiArchive
 
         // Hash of the archive as last read from or written to file, null if it is in no file yet
         private static byte[] SavedHash;
-        private static bool IsLegacy;
 
         /// <summary>
         /// The opened file, null if the archive has not been saved to a file yet
@@ -113,19 +113,21 @@ namespace BangumiArchive
         }
 
         /// <summary>
-        /// Open the data older versions kept in local storage, until it is saved to a file.
+        /// Open the data older versions kept in local storage, until an archive is saved after this.
         /// The local copy is never modified or deleted.
         /// </summary>
         /// <returns>false if there is no such data</returns>
         public static async Task<bool> OpenLegacyAsync()
         {
-            if (ApplicationData.Current.LocalSettings.Values.ContainsKey(LegacyMigratedKey)) return false;
+            var settings = ApplicationData.Current.LocalSettings.Values;
+            if (settings.ContainsKey(LegacyDoneKey)) return false;
 
             IStorageItem item = await ApplicationData.Current.LocalFolder.TryGetItemAsync(LegacyFileName);
             if (!(item is StorageFile file)) return false;
 
+            // Also if it turns out to be unreadable, or it would be tried on every launch
+            settings[LegacyOfferedKey] = true;
             await OpenAsync(file);
-            IsLegacy = true;
             return true;
         }
 
@@ -161,11 +163,9 @@ namespace BangumiArchive
             SavedHash = ComputeHash(data);
             RememberFile(file);
 
-            if (IsLegacy)
-            {
-                ApplicationData.Current.LocalSettings.Values[LegacyMigratedKey] = true;
-                IsLegacy = false;
-            }
+            // Once the old data has been offered, saving any archive settles which one is in use
+            var settings = ApplicationData.Current.LocalSettings.Values;
+            if (settings.ContainsKey(LegacyOfferedKey)) settings[LegacyDoneKey] = true;
         }
 
         /// <summary>
@@ -191,7 +191,6 @@ namespace BangumiArchive
             ArcIndex = 0;
             CurrentFile = file;
             SavedHash = savedHash;
-            IsLegacy = false;
             ResetSeriesIndices();
         }
 
@@ -227,6 +226,7 @@ namespace BangumiArchive
                 }
                 catch (SerializationException) { }
                 catch (XmlException) { }
+                catch (FormatException) { }
 
                 if (archive == null)
                     throw new InvalidDataException(file.Name + " is not a valid Bangumi archive.");

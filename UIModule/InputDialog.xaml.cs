@@ -40,6 +40,7 @@ namespace BangumiArchive.UIModule
             finally
             {
                 IsOpen = false;
+                ArchiveCommands.OpenPendingFile();
             }
         }
 

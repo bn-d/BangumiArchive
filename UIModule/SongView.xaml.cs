@@ -23,7 +23,16 @@ namespace BangumiArchive.UIModule
         /// This page is cached, show the latest list
         /// </summary>
         /// <param name="e"></param>
-        protected override void OnNavigatedTo(NavigationEventArgs e) => Bindings.Update();
+        protected override void OnNavigatedTo(NavigationEventArgs e) => Refresh();
+
+        /// <summary>
+        /// Update the song list
+        /// </summary>
+        public void Refresh()
+        {
+            StatisticsView.UpdateSongList();
+            Bindings.Update();
+        }
 
         /// <summary>
         /// Go back to statistics 

@@ -47,7 +47,8 @@ namespace BangumiArchive.UIModule
                     break;
                 case 3:
                     if (StatisticsFrame.Content is StatisticsView statistics) statistics.Refresh();
-                    else if (StatisticsFrame.Content == null) StatisticsFrame.Navigate(typeof(StatisticsView));
+                    else if (StatisticsFrame.Content is SongView songs) songs.Refresh();
+                    else StatisticsFrame.Navigate(typeof(StatisticsView));
                     break;
             }
         }
@@ -83,7 +84,6 @@ namespace BangumiArchive.UIModule
             if (StatisticsFrame.Content != null)
             {
                 StatisticsFrame.Navigate(typeof(StatisticsView));
-                ((StatisticsView)StatisticsFrame.Content).Refresh();
             }
 
             // The history refers to series of the previous archive or notebook

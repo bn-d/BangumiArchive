@@ -127,26 +127,22 @@ namespace BangumiArchive.UIModule
             Button button = (Button)sender;
             SeriesIndex si = (SeriesIndex)button.DataContext;
 
-            // Load the flag of the Series through file picker
-            FileOpenPicker openPicker = new FileOpenPicker
+            await ArchiveCommands.RunAsync(async () =>
             {
-                ViewMode = PickerViewMode.Thumbnail,
-                SuggestedStartLocation = PickerLocationId.PicturesLibrary,
-                FileTypeFilter = { ".jpg", ".png" }
-            };
+                // Load the flag of the Series through file picker
+                FileOpenPicker openPicker = new FileOpenPicker
+                {
+                    ViewMode = PickerViewMode.Thumbnail,
+                    SuggestedStartLocation = PickerLocationId.PicturesLibrary,
+                    FileTypeFilter = { ".jpg", ".png" }
+                };
 
-            StorageFile file = await openPicker.PickSingleFileAsync();
+                StorageFile file = await openPicker.PickSingleFileAsync();
+                if (file == null) return false;
 
-            if (file == null) return;
-
-            try
-            {
                 si.Series.SetFlag((await FileIO.ReadBufferAsync(file)).ToArray());
-            }
-            catch (Exception ex)
-            {
-                await ArchiveCommands.ShowMessageAsync(ex.Message, "The image could not be opened");
-            }
+                return true;
+            }, "The image could not be opened");
         }
 
         /// <summary>

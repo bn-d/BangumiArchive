@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.UI.Core;
 using Windows.UI.Popups;
 using Windows.UI.ViewManagement;
+using Windows.UI.Xaml;
 
 namespace BangumiArchive.UIModule
 {
@@ -15,6 +17,9 @@ namespace BangumiArchive.UIModule
     {
         // Only one command runs at a time, showing a second dialog or picker throws
         private static bool isBusy = false;
+
+        // File opened from outside the app while it could not be handled
+        private static StorageFile pendingFile;
 
         public static async void New() => await RunAsync(async () =>
         {
@@ -47,23 +52,63 @@ namespace BangumiArchive.UIModule
         public static async void SaveAs() => await RunAsync(PickAndSaveAsync);
 
         /// <summary>
-        /// Open a file while the app is already running
+        /// Open a file while the app is already running, after any open dialog is finished
         /// </summary>
         /// <param name="file"></param>
-        internal static Task<bool> OpenFileAsync(StorageFile file) => RunAsync(async () =>
+        internal static async Task OpenFileAsync(StorageFile file)
         {
-            if (!await ConfirmDiscardAsync()) return false;
+            if (isBusy || InputDialog.IsOpen)
+            {
+                pendingFile = file;
+                return;
+            }
 
-            await DataManager.OpenAsync(file);
-            MainPage.Reload();
-            return true;
-        });
+            await RunAsync(async () =>
+            {
+                if (!await ConfirmDiscardAsync()) return false;
+
+                await DataManager.OpenAsync(file);
+                MainPage.Reload();
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// Open the file that had to wait for a dialog, once whatever follows the dialog is done
+        /// </summary>
+        internal static async void OpenPendingFile()
+        {
+            if (pendingFile == null) return;
+
+            await Window.Current.Dispatcher.RunAsync(CoreDispatcherPriority.Low, async () =>
+            {
+                StorageFile file = pendingFile;
+                pendingFile = null;
+                if (file != null) await OpenFileAsync(file);
+            });
+        }
 
         /// <summary>
         /// Ask to save unsaved changes before closing
         /// </summary>
         /// <returns>Whether the app can be closed</returns>
-        internal static Task<bool> ConfirmCloseAsync() => RunAsync(ConfirmDiscardAsync);
+        internal static Task<bool> ConfirmCloseAsync() => RunAsync(async () =>
+        {
+            if (!await ConfirmDiscardAsync()) return false;
+
+            pendingFile = null;
+            return true;
+        });
+
+        /// <summary>
+        /// Show a message about the launch
+        /// </summary>
+        /// <param name="message"></param>
+        internal static Task ShowStartupMessageAsync(string message) => RunAsync(async () =>
+        {
+            await ShowMessageAsync(message, "BangumiArchive");
+            return true;
+        });
 
         /// <summary>
         /// Ask before deleting a whole notebook
@@ -105,8 +150,11 @@ namespace BangumiArchive.UIModule
         /// <summary>
         /// Run a command unless another one is still running, and report its failure
         /// </summary>
+        /// <param name="command"></param>
+        /// <param name="errorTitle"></param>
         /// <returns>Whether the command was completed</returns>
-        private static async Task<bool> RunAsync(Func<Task<bool>> command)
+        internal static async Task<bool> RunAsync(Func<Task<bool>> command,
+            string errorTitle = "The archive could not be opened or saved")
         {
             if (isBusy) return false;
 
@@ -117,13 +165,14 @@ namespace BangumiArchive.UIModule
             }
             catch (Exception e)
             {
-                await ShowMessageAsync(e.Message, "The archive could not be opened or saved");
+                await ShowMessageAsync(e.Message, errorTitle);
                 return false;
             }
             finally
             {
                 isBusy = false;
                 UpdateTitle();
+                OpenPendingFile();
             }
         }
 

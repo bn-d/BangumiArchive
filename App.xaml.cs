@@ -64,7 +64,7 @@ namespace BangumiArchive
             }
             else if (message != null)
             {
-                await ArchiveCommands.ShowMessageAsync(message, "BangumiArchive");
+                await ArchiveCommands.ShowStartupMessageAsync(message);
             }
         }
 
@@ -76,27 +76,38 @@ namespace BangumiArchive
             SystemNavigationManagerPreview.GetForCurrentView().CloseRequested += OnClosingAsync;
 
             string message = null;
-            try
+            bool isOpened = false;
+
+            if (file == null)
             {
-                if (file != null)
+                try
                 {
-                    await DataManager.OpenAsync(file);
+                    isOpened = await DataManager.OpenLegacyAsync();
+                    if (isOpened)
+                    {
+                        message = "Archives are now kept in " + DataManager.FileExtension + " files. " +
+                            "Your existing data has been loaded, please save it to a file.";
+                    }
                 }
-                else if (await DataManager.OpenLegacyAsync())
+                catch (Exception ex)
                 {
-                    message = "Archives are now kept in " + DataManager.FileExtension + " files. " +
-                        "Your existing data has been loaded, please save it to a file.";
-                }
-                else if (!await DataManager.OpenLastAsync())
-                {
-                    DataManager.NewArchive();
+                    message = "The data of the previous version could not be loaded.\n\n" + ex.Message;
                 }
             }
-            catch (Exception ex)
+
+            if (!isOpened)
             {
-                DataManager.NewArchive();
-                message = string.Format("{0} could not be opened, starting with an empty archive.\n\n{1}",
-                    file?.Name ?? "The last archive", ex.Message);
+                try
+                {
+                    if (file != null) await DataManager.OpenAsync(file);
+                    else if (!await DataManager.OpenLastAsync()) DataManager.NewArchive();
+                }
+                catch (Exception ex)
+                {
+                    DataManager.NewArchive();
+                    message = string.Format("{0} could not be opened, starting with an empty archive.\n\n{1}",
+                        file?.Name ?? "The last archive", ex.Message);
+                }
             }
 
             // Create a Frame to act as the navigation context and navigate to the first page

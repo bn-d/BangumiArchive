@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Runtime.Serialization;
 using System.Threading.Tasks;
+using System.Xml;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -266,7 +267,21 @@ namespace BangumiArchive
     internal class Season : INotifyPropertyChanged
     {
         [DataMember] internal string SeasonTitle;
-        [DataMember] internal DateTime Date;
+        // A calendar day, saved without UTC offset so that it is the same in every time zone
+        internal DateTime Date;
+        [DataMember(Name = "Date")]
+        private string DateText
+        {
+            get { return XmlConvert.ToString(Date, XmlDateTimeSerializationMode.Unspecified); }
+            set
+            {
+                // Older versions saved an offset, ignore it to keep the day as it was entered
+                int time = value.IndexOf('T');
+                int offset = time < 0 ? -1 : value.IndexOfAny(new[] { 'Z', '+', '-' }, time);
+                Date = XmlConvert.ToDateTime(offset < 0 ? value : value.Substring(0, offset),
+                    XmlDateTimeSerializationMode.Unspecified);
+            }
+        }
         [DataMember] internal string Company;
         [DataMember] internal ObservableCollection<Song> Songs;
         [DataMember] internal int Episode;
@@ -295,9 +310,6 @@ namespace BangumiArchive
             SeasonTitle ??= "";
             Company ??= "";
             Songs ??= new ObservableCollection<Song>();
-            // Dates are calendar days, dropping the UTC offset keeps the day
-            // the same when the file is opened in another time zone
-            Date = DateTime.SpecifyKind(Date, DateTimeKind.Unspecified);
         }
 
         /// <summary>

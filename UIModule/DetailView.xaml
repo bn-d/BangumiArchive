@@ -131,7 +131,7 @@
                     <TextBox 
                         Text="{x:Bind Episode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
-                        BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        MaxLength="4" BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
                         LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Margin="50,0,0,0"/>
                     <TextBlock Text=" Episodes   + "
@@ -139,7 +139,7 @@
                     <TextBox 
                         Text="{x:Bind Extra, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}" 
                         Style="{StaticResource TBStyle}"
-                        BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        MaxLength="4" BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
                         LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Width="40"/>
                     <TextBlock Text=" Extra"
@@ -147,7 +147,7 @@
                     <TextBox 
                         Text="{x:Bind Length, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
-                        BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        MaxLength="4" BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
                         LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right" Margin="20,0,0,0"/>
                     <TextBlock Text=" Mins per Episodes   x "
@@ -155,7 +155,7 @@
                     <TextBox 
                         Text="{x:Bind Time, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NumberConverter}}"
                         Style="{StaticResource TBStyle}"
-                        BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
+                        MaxLength="4" BeforeTextChanging="{x:Bind local:UIDictionary.OnlyDigitBeforeTextChanging}"
                         LostFocus="{x:Bind local:UIDictionary.FillEmptyNumber}"
                         TextAlignment="Right"  Width="40"/>
                     <TextBlock 
